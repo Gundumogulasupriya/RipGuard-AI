@@ -1,9 +1,10 @@
 """RipGuard AI — Streamlit Dashboard (Local & Streamlit Community Cloud).
 
+Single-page full-width dashboard with NO sidebar clutter — all controls live
+directly on the main dashboard canvas, and Model Status uses clean visual cards
+instead of raw JSON.
+
 Reuses the exact backend engines from ``backend/`` with zero duplicated logic.
-Run locally inside your isolated .venv:
-    pip install -r requirements-streamlit.txt
-    streamlit run streamlit_app.py
 """
 
 from __future__ import annotations
@@ -44,30 +45,56 @@ st.set_page_config(
     page_title="RipGuard AI — Rip Current Detection",
     page_icon="🌊",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
-# Subtle ocean command-center polish
+# Clean ocean command-center styling + hide unused sidebar completely
 st.markdown(
     """
     <style>
+      [data-testid="stSidebar"], [data-testid="collapsedControl"], [data-testid="stSidebarCollapsedControl"] {
+        display: none !important;
+      }
+      .block-container {
+        padding-top: 1.5rem;
+        padding-bottom: 2.5rem;
+        max-width: 1380px;
+      }
       .rg-hero {
-        padding: 14px 18px;
-        border-radius: 14px;
-        background: linear-gradient(120deg, rgba(2,132,199,0.22), rgba(15,118,110,0.18));
-        border: 1px solid rgba(56,189,248,0.28);
+        padding: 18px 22px;
+        border-radius: 16px;
+        background: linear-gradient(120deg, rgba(2,132,199,0.24), rgba(15,118,110,0.20));
+        border: 1px solid rgba(56,189,248,0.32);
         margin-bottom: 14px;
       }
-      .rg-hero h1 { margin: 0; font-size: 1.7rem; }
-      .rg-hero p { margin: 4px 0 0 0; color: #9fc2e2; font-size: 0.92rem; }
+      .rg-hero h1 { margin: 0; font-size: 1.85rem; letter-spacing: -0.2px; }
+      .rg-hero p { margin: 6px 0 0 0; color: #a7c9e8; font-size: 0.94rem; }
       .rg-badge {
-        display: inline-block; padding: 4px 12px; border-radius: 999px;
-        font-weight: 700; font-size: 0.8rem; letter-spacing: 0.6px;
+        display: inline-block; padding: 3px 11px; border-radius: 999px;
+        font-weight: 700; font-size: 0.78rem; letter-spacing: 0.5px;
       }
       .rg-SAFE, .rg-LOW { background: rgba(34,197,94,0.2); color: #4ade80; border: 1px solid rgba(34,197,94,0.5); }
       .rg-CAUTION, .rg-MODERATE { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.5); }
       .rg-HIGH { background: rgba(249,115,22,0.22); color: #fb923c; border: 1px solid rgba(249,115,22,0.55); }
       .rg-CRITICAL, .rg-EXTREME { background: rgba(239,68,68,0.26); color: #f87171; border: 1px solid rgba(239,68,68,0.7); }
+      .rg-status-card {
+        background: rgba(11, 28, 48, 0.86);
+        border: 1px solid rgba(56, 189, 248, 0.2);
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin-bottom: 10px;
+      }
+      .rg-kv {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        font-size: 0.9rem;
+      }
+      .rg-kv:last-child { border-bottom: none; }
+      .rg-kv span { color: #8ea9c4; }
+      .rg-kv strong { color: #e6f1fb; text-align: right; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -136,42 +163,92 @@ if "settings" not in st.session_state:
     st.session_state.settings = load_settings()
 settings: AppSettings = st.session_state.settings
 
-# ---------------- Sidebar ----------------
-with st.sidebar:
-    st.markdown("### RipGuard AI")
-    st.caption("IIT Guwahati — Hybrid Rip Current Detection")
+all_beaches = get_all_beaches()
+beach_map = {b["id"]: b for b in all_beaches}
+ids = list(beach_map.keys())
+default_idx = ids.index(settings.active_beach_id) if settings.active_beach_id in ids else 0
+mode_label = "YOLO-Seg Active" if vision_engine.mode == "yolo_seg" else "Physics-CV Mode"
+ocean_model_name = ocean_engine.model_meta.get("type", "physics_formula").replace("_", " ").title()
 
-    mode_label = "YOLO-Seg Active" if vision_engine.mode == "yolo_seg" else "Physics-CV Mode"
-    st.info(f"**Vision:** {mode_label}\n\n**Ocean ML:** {ocean_engine.model_meta.get('type', 'physics_formula')}")
+# ---------------- Front Title Banner (formerly in sidebar + top) ----------------
+st.markdown(
+    f"""
+    <div class="rg-hero">
+      <h1>🌊 RipGuard AI — Rip Current Detection System</h1>
+      <p>IIT Guwahati — Hybrid Computer Vision &amp; Oceanographic Safety Dashboard •
+      Vision Engine: <strong>{mode_label}</strong> • Ocean ML: <strong>{ocean_model_name}</strong></p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
-    # Beach selector (30 presets + saved custom beaches)
-    all_beaches = get_all_beaches()
-    beach_map = {b["id"]: b for b in all_beaches}
-    ids = list(beach_map.keys())
-    default_idx = ids.index(settings.active_beach_id) if settings.active_beach_id in ids else 0
+# ---------------- Front Command Bar (Location + Live Risk + SOS) ----------------
+ctrl_beach, ctrl_status, ctrl_sos = st.columns([2.2, 1.3, 1.0], vertical_alignment="bottom")
+
+with ctrl_beach:
     selected_id = st.selectbox(
-        "Active Beach",
+        "📍 Select Beach Location (30 Presets + Custom)",
         options=ids,
         index=default_idx,
-        format_func=lambda bid: f"{'★ ' if beach_map[bid].get('is_custom') else ''}{beach_map[bid]['name']} ({beach_map[bid]['region']})",
+        format_func=lambda bid: f"{'★ ' if beach_map[bid].get('is_custom') else ''}{beach_map[bid]['name']} — {beach_map[bid]['region']}",
     )
     active_beach = beach_map[selected_id]
     if selected_id != settings.active_beach_id:
         settings.active_beach_id = selected_id
         save_settings(settings)
 
-    # Worldwide Search / Add Custom Beach
-    with st.expander("Search / Add Custom Beach"):
-        q = st.text_input("Search worldwide beach or city", placeholder="e.g., Miami, Galle, Rameshwaram")
-        if st.button("Search", key="sb_search_btn") and q:
+ocean_payload = cached_ocean_forecast(
+    active_beach["lat"],
+    active_beach["lon"],
+    active_beach["shore_normal_deg"],
+    active_beach["name"],
+)
+ocean_score = float(ocean_payload["risk"]["score"])
+ocean_level = ocean_payload["risk"]["level"]
+
+with ctrl_status:
+    st.markdown(
+        f"""
+        <div class="rg-status-card" style="padding:10px 14px; margin-bottom:2px; text-align:center;">
+          <div style="font-size:0.75rem; color:#8ea9c4; text-transform:uppercase; letter-spacing:0.6px;">Live Ocean Risk</div>
+          <div style="font-size:1.35rem; font-weight:800; line-height:1.2;">{ocean_score:.0f}/100 &nbsp;{level_badge(ocean_level)}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+with ctrl_sos:
+    if st.button("🚨 TRIGGER SOS", type="primary", use_container_width=True):
+        alert_manager.record_alert(
+            level="CRITICAL",
+            source="manual_sos",
+            beach=active_beach["name"],
+            composite_risk=100.0,
+            visual_score=0.0,
+            ocean_score=ocean_score,
+            swimmers_in_rip=1,
+            message="Manual SOS triggered from dashboard. Immediate lifeguard response requested.",
+            settings=settings,
+            force=True,
+        )
+        st.error("CRITICAL SOS logged to Alert Center!")
+
+# ---------------- Front Expanders (Search/Add Beach & Hybrid Fusion Controls) ----------------
+exp_col1, exp_col2 = st.columns(2)
+
+with exp_col1:
+    with st.expander("🔎 Search Worldwide / Add Custom Beach"):
+        sc1, sc2 = st.columns([3, 1], vertical_alignment="bottom")
+        q = sc1.text_input("Search coastal city or beach", placeholder="e.g., Miami, Galle, Rameshwaram, Phuket")
+        if sc2.button("Search", key="front_search_btn", use_container_width=True) and q:
             try:
                 st.session_state.search_results = search_worldwide(q)
             except Exception as exc:
                 st.error(f"Search unavailable: {exc}")
         for idx, res in enumerate(st.session_state.get("search_results", [])):
-            c1, c2 = st.columns([3, 1])
-            c1.caption(f"{res['name']} ({res['lat']:.2f}, {res['lon']:.2f})")
-            if c2.button("Save", key=f"save_sr_{idx}"):
+            r1, r2 = st.columns([3, 1], vertical_alignment="center")
+            r1.caption(f"**{res['name']}** ({res['lat']:.3f}, {res['lon']:.3f})")
+            if r2.button("Save & Use", key=f"save_sr_{idx}", use_container_width=True):
                 created = add_custom_beach(res["name"], res["lat"], res["lon"], res["shore_normal_deg"])
                 settings.active_beach_id = created["id"]
                 save_settings(settings)
@@ -179,11 +256,12 @@ with st.sidebar:
                 st.rerun()
 
         st.divider()
-        cname = st.text_input("Custom name", placeholder="My Local Beach")
-        cc1, cc2 = st.columns(2)
-        clat = cc1.number_input("Lat", value=15.5439, format="%.4f", min_value=-90.0, max_value=90.0)
-        clon = cc2.number_input("Lon", value=73.7553, format="%.4f", min_value=-180.0, max_value=180.0)
-        cfacing = st.slider("Shore facing angle (°)", 0, 355, 250, 5)
+        st.caption("**Or add coordinates manually:**")
+        cname = st.text_input("Custom beach name", placeholder="My Local Beach")
+        cc1, cc2, cc3 = st.columns([1, 1, 1.3])
+        clat = cc1.number_input("Latitude", value=15.5439, format="%.4f", min_value=-90.0, max_value=90.0)
+        clon = cc2.number_input("Longitude", value=73.7553, format="%.4f", min_value=-180.0, max_value=180.0)
+        cfacing = cc3.slider("Facing angle (°)", 0, 355, 250, 5)
         if st.button("Save Custom Beach", key="add_custom_btn") and cname.strip():
             created = add_custom_beach(cname, clat, clon, cfacing)
             settings.active_beach_id = created["id"]
@@ -192,61 +270,30 @@ with st.sidebar:
 
         custom_list = [b for b in all_beaches if b.get("is_custom")]
         if custom_list:
-            st.caption("Saved custom beaches:")
+            st.divider()
+            st.caption("**Saved Custom Beaches:**")
             for cb in custom_list:
-                d1, d2 = st.columns([3, 1])
-                d1.caption(cb["name"])
-                if d2.button("✕", key=f"del_{cb['id']}"):
+                d1, d2 = st.columns([3, 1], vertical_alignment="center")
+                d1.caption(f"{cb['name']} ({cb['lat']:.2f}, {cb['lon']:.2f})")
+                if d2.button("Delete", key=f"del_{cb['id']}", use_container_width=True):
                     delete_custom_beach(cb["id"])
                     st.rerun()
 
-    st.divider()
-    st.markdown("#### Hybrid Fusion Controls")
-    vw = st.slider("CV Vision Weight", 0.1, 0.9, float(settings.vision_weight), 0.05)
-    ow = st.slider("Ocean Risk Weight", 0.1, 0.9, float(settings.ocean_weight), 0.05)
-    conf_th = st.slider("Rip Confidence Threshold", 0.15, 0.80, float(settings.rip_conf_threshold), 0.02)
-    settings.vision_weight = vw
-    settings.ocean_weight = ow
-    settings.rip_conf_threshold = conf_th
-
-    st.divider()
-    if st.button("🚨 TRIGGER MANUAL SOS", type="primary", use_container_width=True):
-        alert_manager.record_alert(
-            level="CRITICAL",
-            source="manual_sos",
-            beach=active_beach["name"],
-            composite_risk=100.0,
-            visual_score=0.0,
-            ocean_score=0.0,
-            swimmers_in_rip=1,
-            message="Manual SOS triggered via Streamlit dashboard. Immediate lifeguard response requested.",
-            settings=settings,
-            force=True,
+with exp_col2:
+    with st.expander("🎛️ Hybrid Fusion Controls & Detection Threshold"):
+        fc1, fc2 = st.columns(2)
+        vw = fc1.slider("CV Vision Weight", 0.1, 0.9, float(settings.vision_weight), 0.05)
+        ow = fc2.slider("Ocean Risk Weight", 0.1, 0.9, float(settings.ocean_weight), 0.05)
+        conf_th = st.slider("Rip Confidence Threshold", 0.15, 0.80, float(settings.rip_conf_threshold), 0.02)
+        settings.vision_weight = vw
+        settings.ocean_weight = ow
+        settings.rip_conf_threshold = conf_th
+        st.caption(
+            f"Normalized fusion ratio: **{vw / (vw + ow):.0%} CV Vision** + **{ow / (vw + ow):.0%} Ocean Risk** "
+            f"| Confidence threshold: **{conf_th:.2f}**"
         )
-        st.error("CRITICAL SOS logged to Alert Center!")
 
-# ---------------- Header ----------------
-ocean_payload = cached_ocean_forecast(
-    active_beach["lat"],
-    active_beach["lon"],
-    active_beach["shore_normal_deg"],
-    active_beach["name"],
-)
-ocean_score = float(ocean_payload["risk"]["score"])
-
-st.markdown(
-    f"""
-    <div class="rg-hero">
-      <h1>RipGuard AI — Intelligent Rip Current Detection</h1>
-      <p>Active Beach: <strong>{active_beach['name']}</strong> • Live Ocean Risk:
-      <strong>{ocean_score:.0f}/100</strong> {level_badge(ocean_payload['risk']['level'])} •
-      Engine: <strong>{mode_label}</strong></p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-# ---------------- Tabs ----------------
+# ---------------- Main Tabs ----------------
 tab_img, tab_vid, tab_ocean, tab_alerts = st.tabs([
     "📷 Analyze Image & Camera",
     "🎥 Analyze Video",
@@ -498,7 +545,7 @@ with tab_ocean:
         unsafe_allow_html=True,
     )
 
-# ---------- TAB 4: ALERTS & STATUS ----------
+# ---------- TAB 4: ALERTS & STATUS (NO raw JSON / code blocks!) ----------
 with tab_alerts:
     a_left, a_right = st.columns([1.6, 1])
     with a_left:
@@ -515,7 +562,7 @@ with tab_alerts:
                     "Beach": a["beach"],
                     "Source": a["source"],
                     "Message": a["message"],
-                    "Ack": "✅" if a["acknowledged"] else "⏳",
+                    "Status": "Acknowledged" if a["acknowledged"] else "Active",
                 })
             st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
@@ -525,26 +572,43 @@ with tab_alerts:
                 data=alert_manager.export_csv(),
                 file_name="ripguard_alerts.csv",
                 mime="text/csv",
+                use_container_width=True,
             )
-            if bc2.button("Clear All Alerts"):
+            if bc2.button("Clear All Alerts", use_container_width=True):
                 alert_manager.clear_all()
                 st.rerun()
         else:
-            st.caption("No alerts logged yet. Upload a high-risk image/video or click Trigger Manual SOS in the sidebar.")
+            st.info("No alerts logged yet. Upload a high-risk image/video or click **Trigger SOS** at the top of the dashboard.")
 
     with a_right:
         st.markdown("#### Engine & Model Status")
-        st.json({
-            "vision_mode": vision_engine.mode,
-            "vision_label": vision_engine.model_info.get("label"),
-            "ultralytics_installed": vision_engine.model_info.get("ultralytics_installed"),
-            "rip_model_found": vision_engine.model_info.get("rip_model_found"),
-            "ocean_model": ocean_engine.model_meta,
-            "active_beach": active_beach,
-        })
-        if st.button("Reload Models"):
+        rip_status = "Loaded (YOLO-Seg)" if vision_engine.model_info.get("rip_model_found") else "Not uploaded yet (using Physics-CV)"
+        ultra_status = "Installed" if vision_engine.model_info.get("ultralytics_installed") else "Not installed (optional)"
+        ocean_metrics = ocean_engine.model_meta.get("metrics", {})
+        best_r2 = None
+        if isinstance(ocean_metrics, dict) and ocean_engine.model_meta.get("type") in ocean_metrics:
+            best_r2 = ocean_metrics[ocean_engine.model_meta["type"]].get("R2")
+
+        st.markdown(
+            f"""
+            <div class="rg-status-card">
+              <div class="rg-kv"><span>Vision Engine</span><strong>{mode_label}</strong></div>
+              <div class="rg-kv"><span>YOLO Model Weights</span><strong>{rip_status}</strong></div>
+              <div class="rg-kv"><span>Ultralytics Package</span><strong>{ultra_status}</strong></div>
+              <div class="rg-kv"><span>Ocean Risk Model</span><strong>{ocean_model_name}</strong></div>
+              {f'<div class="rg-kv"><span>Ocean Model R² Score</span><strong>{best_r2:.4f}</strong></div>' if best_r2 is not None else ''}
+              <div class="rg-kv"><span>Active Beach</span><strong>{active_beach['name']}</strong></div>
+              <div class="rg-kv"><span>Region</span><strong>{active_beach.get('region', 'Custom')}</strong></div>
+              <div class="rg-kv"><span>Coordinates</span><strong>{active_beach['lat']:.4f}, {active_beach['lon']:.4f}</strong></div>
+              <div class="rg-kv"><span>Shore Facing Angle</span><strong>{active_beach['shore_normal_deg']:.0f}°</strong></div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        if st.button("🔄 Reload Models & Refresh Forecast", use_container_width=True):
             vision_engine.reload_models()
             ocean_engine.reload_model()
             cached_ocean_forecast.clear()
-            st.success("Reloaded!")
+            st.success("Models and forecast refreshed!")
             st.rerun()
