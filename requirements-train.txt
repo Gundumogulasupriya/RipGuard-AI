@@ -1,0 +1,13 @@
+# Training & research dependencies (install in Google Colab / Kaggle GPU)
+ultralytics>=8.3.0
+huggingface_hub>=0.25.0
+torch>=2.2.0
+torchvision>=0.17.0
+opencv-python-headless>=4.9.0
+scikit-learn>=1.4.0
+pandas>=2.1.0
+matplotlib>=3.8.0
+seaborn>=0.13.0
+tqdm>=4.66.0
+pyyaml>=6.0
+onnx>=1.16.0

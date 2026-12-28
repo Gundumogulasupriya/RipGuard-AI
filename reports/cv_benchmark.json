@@ -1,0 +1,21 @@
+{
+  "engine_mode": "physics_cv",
+  "num_images": 1,
+  "avg_inference_ms": 305.9,
+  "est_fps": 3.27,
+  "mean_dice": null,
+  "mean_iou": null,
+  "rows": [
+    {
+      "image": "synthetic_rip_scene.jpg",
+      "mode": "physics_cv",
+      "inference_ms": 305.9,
+      "rip_count": 1,
+      "mask_coverage_pct": 6.58,
+      "visual_score": 58.4,
+      "ocean_score": 71.5,
+      "composite_risk": 63.0,
+      "alert_level": "HIGH"
+    }
+  ]
+}

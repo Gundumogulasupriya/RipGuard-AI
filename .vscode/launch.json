@@ -1,0 +1,29 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "RipGuard AI — Run Server",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}\\run_server.py",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "RipGuard AI — Train Ocean Model",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}\\training\\train_ocean_model.py",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "RipGuard AI — Smoke Test",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}\\training\\smoke_test.py",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}

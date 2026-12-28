@@ -1,0 +1,21 @@
+{
+  "trained_on": "physics_guided_synthetic_lushine",
+  "best_model": "Gradient Boosting",
+  "models": {
+    "Ridge Regression": {
+      "MAE": 3.004,
+      "RMSE": 3.847,
+      "R2": 0.9503
+    },
+    "Random Forest": {
+      "MAE": 3.03,
+      "RMSE": 3.822,
+      "R2": 0.9509
+    },
+    "Gradient Boosting": {
+      "MAE": 2.762,
+      "RMSE": 3.515,
+      "R2": 0.9585
+    }
+  }
+}

@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#071321" />
+  <title>RipGuard AI — Intelligent Rip Current Detection System</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar (Desktop) / Bottom Nav (Mobile) -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <rect width="36" height="36" rx="10" fill="url(#g1)" />
+            <path d="M6 21c3-4 6 4 9 0s6 4 9 0 4 2 6 0" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M6 26c3-3 6 3 9 0s6 3 9 0 4 1.5 6 0" stroke="#9beeff" stroke-width="2" stroke-linecap="round"/>
+            <path d="M18 19V8m0 0-4 4m4-4 4 4" stroke="#ffdf6e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <defs>
+              <linearGradient id="g1" x1="0" y1="0" x2="36" y2="36">
+                <stop stop-color="#0284c7"/>
+                <stop offset="1" stop-color="#0f766e"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">RipGuard AI</div>
+          <div class="brand-sub">IIT Guwahati Project</div>
+        </div>
+      </div>
+
+      <nav class="nav-links" role="tablist">
+        <button class="nav-btn active" data-tab="live" role="tab">
+          <span class="nav-icon">◉</span>
+          <span class="nav-label">Live Monitor</span>
+        </button>
+        <button class="nav-btn" data-tab="analyze" role="tab">
+          <span class="nav-icon">◫</span>
+          <span class="nav-label">Analyze Media</span>
+        </button>
+        <button class="nav-btn" data-tab="ocean" role="tab">
+          <span class="nav-icon">≈</span>
+          <span class="nav-label">Ocean Risk</span>
+        </button>
+        <button class="nav-btn" data-tab="alerts" role="tab">
+          <span class="nav-icon">⚠</span>
+          <span class="nav-label">Alerts &amp; Config</span>
+          <span class="nav-badge hidden" id="alert-badge">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="sos-btn" id="sidebar-sos-btn" title="Trigger emergency lifeguard SOS alert">
+          <span class="sos-dot"></span>
+          TRIGGER SOS
+        </button>
+        <div class="model-pill" id="sidebar-model-pill">Checking engine...</div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">Live Beach Monitor</h1>
+          <p class="subtitle" id="page-subtitle">Real-time rip-channel segmentation, optical drift flow &amp; swimmer safety alerts</p>
+        </div>
+        <div class="topbar-actions">
+          <div class="beach-picker-group">
+            <select id="beach-select" class="select-input" aria-label="Select beach"></select>
+            <button class="btn ghost small" id="open-beach-modal-btn" title="Search worldwide or add custom beach">+ Beach</button>
+            <button class="btn accent small" id="use-gps-btn" title="Use my current GPS location">⌖ GPS</button>
+          </div>
+          <div class="status-chip" id="global-status-chip">
+            <span class="dot"></span>
+            <span id="global-status-text">SAFE</span>
+          </div>
+          <button class="icon-btn mobile-sos" id="topbar-sos-btn" title="SOS Alert">SOS</button>
+        </div>
+      </header>
+
+      <!-- TAB 1: LIVE MONITOR -->
+      <section class="tab-panel active" id="tab-live">
+        <div class="grid-live">
+          <div class="card video-card">
+            <div class="card-header">
+              <h2>Camera Feed &amp; AI Overlay</h2>
+              <div class="btn-row">
+                <button class="btn primary" id="start-cam-btn">Start Camera</button>
+                <button class="btn ghost hidden" id="stop-cam-btn">Stop</button>
+                <button class="btn ghost" id="sound-toggle-btn" title="Toggle Web Audio alert siren">Audio: ON</button>
+              </div>
+            </div>
+
+            <div class="viewport" id="live-viewport">
+              <video id="live-video" playsinline muted autoplay class="hidden"></video>
+              <canvas id="capture-canvas" class="hidden"></canvas>
+              <img id="live-output" alt="Live annotated stream" class="hidden" />
+              <div class="viewport-placeholder" id="live-placeholder">
+                <div class="placeholder-icon">◎</div>
+                <h3>Ready for Live Beach Surveillance</h3>
+                <p>Click <strong>Start Camera</strong> to use your laptop webcam or phone rear camera. Frames stream locally to the AI engine with real-time masks, optical flow &amp; swimmer-in-rip alerts.</p>
+                <p class="hint">Tip: You can also point your camera at a beach video on another screen to test live detection right away!</p>
+              </div>
+              <div class="live-hud-overlay hidden" id="live-hud-pill">
+                <span class="pulse-dot"></span> LIVE • <span id="live-fps">0</span> ms
+              </div>
+            </div>
+
+            <div class="layer-bar">
+              <label class="toggle-chip"><input type="checkbox" id="live-mask" checked /> <span>Masks</span></label>
+              <label class="toggle-chip"><input type="checkbox" id="live-heatmap" checked /> <span>Heatmap</span></label>
+              <label class="toggle-chip"><input type="checkbox" id="live-boxes" checked /> <span>Boxes</span></label>
+              <label class="toggle-chip"><input type="checkbox" id="live-flow" checked /> <span>Optical Flow</span></label>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card gauge-card">
+              <div class="card-header">
+                <h2>Hybrid Risk Fusion</h2>
+                <span class="tag" id="live-mode-tag">PHYSICS CV</span>
+              </div>
+              <div class="gauge-wrap">
+                <svg class="gauge-svg" viewBox="0 0 180 180">
+                  <circle cx="90" cy="90" r="74" class="gauge-bg" />
+                  <circle cx="90" cy="90" r="74" class="gauge-fill" id="live-gauge-arc" />
+                </svg>
+                <div class="gauge-center">
+                  <div class="gauge-val" id="live-risk-score">--</div>
+                  <div class="gauge-lvl" id="live-risk-level">STANDBY</div>
+                </div>
+              </div>
+              <div class="mini-metrics">
+                <div class="mini-stat"><span>CV Vision</span><strong id="live-cv-score">--</strong></div>
+                <div class="mini-stat"><span>Ocean Risk</span><strong id="live-ocean-score">--</strong></div>
+                <div class="mini-stat"><span>Rip Zones</span><strong id="live-rip-count">0</strong></div>
+                <div class="mini-stat"><span>Swimmers in Rip</span><strong id="live-swimmers-in-rip">0</strong></div>
+              </div>
+              <div class="advisory-box" id="live-advisory">
+                Start camera or upload beach media in Analyze Media tab to compute live rip-current risk.
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2>Reasoning &amp; Detections</h2>
+              </div>
+              <ul class="reason-list" id="live-reasons">
+                <li>Waiting for video frames...</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ANALYZE MEDIA -->
+      <section class="tab-panel" id="tab-analyze">
+        <div class="card upload-card">
+          <div class="dropzone" id="media-dropzone">
+            <input type="file" id="media-input" accept="image/*,video/*" hidden />
+            <div class="drop-icon">⬆</div>
+            <h3>Drop a Beach Image or Short Video Here</h3>
+            <p>Supports JPG, PNG, WebP, MP4, MOV, AVI • Generates segmentation mask, heatmap &amp; hybrid risk report</p>
+            <div class="btn-row center">
+              <button class="btn primary" id="browse-media-btn">Choose File</button>
+              <button class="btn accent" id="try-sample-btn">Try Sample Beach Scene</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="analyze-loading" class="card hidden loading-card">
+          <div class="spinner"></div>
+          <p id="analyze-loading-text">Running hybrid rip-current analysis...</p>
+        </div>
+
+        <!-- Image Analysis Results -->
+        <div id="image-results" class="hidden">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h2>AI Detection View</h2>
+                <div class="layer-tabs">
+                  <button class="pill-btn active" data-layer="combined">Combined</button>
+                  <button class="pill-btn" data-layer="mask">Masks</button>
+                  <button class="pill-btn" data-layer="heatmap">Heatmap</button>
+                  <button class="pill-btn" data-layer="original">Original</button>
+                </div>
+              </div>
+              <div class="result-img-wrap">
+                <img id="img-result-preview" alt="Analyzed beach frame" />
+              </div>
+              <div class="btn-row between mt-12">
+                <span class="muted" id="img-meta-line"></span>
+                <a class="btn ghost small" id="download-img-btn" download="ripguard_detection.jpg">Download Overlay</a>
+              </div>
+            </div>
+
+            <div class="stack">
+              <div class="card">
+                <div class="card-header">
+                  <h2>Hybrid Assessment</h2>
+                  <span class="status-chip" id="img-level-chip">SAFE</span>
+                </div>
+                <div class="score-hero">
+                  <div>
+                    <div class="hero-num" id="img-composite-score">0</div>
+                    <div class="muted">Composite Risk / 100</div>
+                  </div>
+                  <div class="hero-breakdown">
+                    <div>CV Visual: <strong id="img-visual-score">0</strong></div>
+                    <div>Ocean Forecast: <strong id="img-ocean-score">0</strong></div>
+                    <div>Mask Coverage: <strong id="img-coverage">0%</strong></div>
+                    <div>Rip Zones: <strong id="img-rip-count">0</strong> | Swimmers in Rip: <strong id="img-swimmer-rip">0</strong></div>
+                  </div>
+                </div>
+                <div class="advisory-box" id="img-advisory"></div>
+                <ul class="reason-list mt-12" id="img-reasons"></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Video Analysis Results -->
+        <div id="video-results" class="hidden">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h2>Peak Hazard Frame</h2>
+                <span class="status-chip" id="vid-level-chip">SAFE</span>
+              </div>
+              <div class="result-img-wrap">
+                <img id="vid-peak-img" alt="Peak hazard video frame" />
+              </div>
+              <div class="mini-metrics mt-12">
+                <div class="mini-stat"><span>Peak Risk</span><strong id="vid-peak-risk">0</strong></div>
+                <div class="mini-stat"><span>Avg Risk</span><strong id="vid-avg-risk">0</strong></div>
+                <div class="mini-stat"><span>Avg Flow</span><strong id="vid-avg-flow">0</strong></div>
+                <div class="mini-stat"><span>Peak Time</span><strong id="vid-peak-time">0s</strong></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h2>Risk &amp; Optical Flow Timeline</h2>
+                <span class="muted" id="vid-meta-line"></span>
+              </div>
+              <div class="chart-wrap" id="vid-timeline-chart"></div>
+              <div class="advisory-box mt-12" id="vid-advisory"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: OCEAN RISK -->
+      <section class="tab-panel" id="tab-ocean">
+        <div class="grid-ocean">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 id="ocean-beach-name">Live Marine Forecast</h2>
+                <span class="muted" id="ocean-source-label">Fetching Open-Meteo Marine API...</span>
+              </div>
+              <button class="btn ghost small" id="refresh-ocean-btn">Refresh Live Data</button>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-card"><span>Ocean Risk</span><strong id="o-risk-score">--</strong><small id="o-risk-level">--</small></div>
+              <div class="kpi-card"><span>Wave Height</span><strong id="o-wave-h">--</strong><small>meters</small></div>
+              <div class="kpi-card"><span>Wave Period</span><strong id="o-wave-p">--</strong><small>seconds</small></div>
+              <div class="kpi-card"><span>Swell Height</span><strong id="o-swell-h">--</strong><small>meters</small></div>
+              <div class="kpi-card"><span>Wind Speed</span><strong id="o-wind-s">--</strong><small>m/s</small></div>
+              <div class="kpi-card"><span>Energy Flux</span><strong id="o-flux">--</strong><small>kW/m proxy</small></div>
+            </div>
+
+            <div class="advisory-box mt-12" id="ocean-advisory"></div>
+
+            <h3 class="section-h3 mt-16">24-Hour Rip Risk Forecast</h3>
+            <div class="chart-wrap" id="ocean-forecast-chart"></div>
+          </div>
+
+          <div class="stack">
+            <div class="card">
+              <div class="card-header">
+                <h2>Explainable Risk Contributions</h2>
+                <span class="tag" id="o-model-tag">PHYSICS</span>
+              </div>
+              <div id="ocean-contrib-bars" class="bar-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2>What-If Surf Simulator</h2>
+                <button class="btn primary small" id="sim-run-btn">Simulate</button>
+              </div>
+              <div class="slider-group">
+                <label>Wave Height <span id="sim-wh-val">1.8 m</span></label>
+                <input type="range" id="sim-wh" min="0.2" max="4.5" step="0.1" value="1.8" />
+              </div>
+              <div class="slider-group">
+                <label>Wave Period <span id="sim-wp-val">11.0 s</span></label>
+                <input type="range" id="sim-wp" min="4" max="20" step="0.5" value="11" />
+              </div>
+              <div class="slider-group">
+                <label>Wind Speed <span id="sim-ws-val">6.5 m/s</span></label>
+                <input type="range" id="sim-ws" min="0" max="20" step="0.5" value="6.5" />
+              </div>
+              <div class="slider-group">
+                <label>Tide Stage (0=Low, 1=High) <span id="sim-tide-val">0.25</span></label>
+                <input type="range" id="sim-tide" min="0" max="1" step="0.05" value="0.25" />
+              </div>
+              <div class="sim-result" id="sim-result">Adjust sliders to test rip risk sensitivity.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: ALERTS & CONFIG -->
+      <section class="tab-panel" id="tab-alerts">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>Lifeguard Alert Log</h2>
+              <div class="btn-row">
+                <a class="btn ghost small" href="/api/alerts/export">Export CSV</a>
+                <button class="btn ghost small" id="clear-alerts-btn">Clear</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Level</th>
+                    <th>Risk</th>
+                    <th>Beach / Source</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="alerts-tbody">
+                  <tr><td colspan="5" class="muted center-text">No alerts recorded yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card">
+              <div class="card-header">
+                <h2>Model &amp; Engine Status</h2>
+                <button class="btn ghost small" id="reload-models-btn">Reload Weights</button>
+              </div>
+              <div id="model-status-details" class="kv-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2>Fusion Weights &amp; Alert Settings</h2>
+                <button class="btn primary small" id="save-settings-btn">Save</button>
+              </div>
+              <div class="form-grid">
+                <div class="slider-group">
+                  <label>CV Vision Weight <span id="set-vw-val">0.65</span></label>
+                  <input type="range" id="set-vw" min="0.1" max="0.9" step="0.05" value="0.65" />
+                </div>
+                <div class="slider-group">
+                  <label>Ocean Risk Weight <span id="set-ow-val">0.35</span></label>
+                  <input type="range" id="set-ow" min="0.1" max="0.9" step="0.05" value="0.35" />
+                </div>
+                <div class="slider-group">
+                  <label>Rip Confidence Threshold <span id="set-conf-val">0.38</span></label>
+                  <input type="range" id="set-conf" min="0.15" max="0.80" step="0.02" value="0.38" />
+                </div>
+                <div class="form-field">
+                  <label>Optional Webhook URL (Slack/Discord/REST)</label>
+                  <input type="url" id="set-webhook" placeholder="https://hooks.slack.com/..." class="text-input" />
+                </div>
+                <div class="form-row-2">
+                  <div class="form-field">
+                    <label>Telegram Bot Token</label>
+                    <input type="text" id="set-tg-token" placeholder="Optional" class="text-input" />
+                  </div>
+                  <div class="form-field">
+                    <label>Telegram Chat ID</label>
+                    <input type="text" id="set-tg-chat" placeholder="Optional" class="text-input" />
+                  </div>
+                </div>
+              </div>
+              <div class="muted mt-8" id="settings-save-msg"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Beach Search & Custom Beach Modal -->
+  <div class="modal-backdrop hidden" id="beach-modal" role="dialog" aria-modal="true" aria-labelledby="beach-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="beach-modal-title">Find or Add Any Beach Worldwide</h2>
+          <p class="muted">Search any coastal city/beach via Open-Meteo, use GPS, or save custom coordinates.</p>
+        </div>
+        <button class="btn ghost small" id="close-beach-modal-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-section">
+        <div class="modal-label-row">
+          <label for="beach-search-input">Search Worldwide Beach / Coastal Town</label>
+          <button class="btn accent small" id="modal-gps-btn">⌖ Use My GPS Location</button>
+        </div>
+        <div class="search-row">
+          <input type="text" id="beach-search-input" class="text-input" placeholder="e.g., Miami, Santa Monica, Rameshwaram, Galle, Phuket..." />
+          <button class="btn primary" id="beach-search-btn">Search</button>
+        </div>
+        <div id="beach-search-status" class="muted mt-8"></div>
+        <div id="beach-search-results" class="search-results"></div>
+      </div>
+
+      <div class="modal-divider"></div>
+
+      <div class="modal-section">
+        <label class="modal-sub-title">Add Custom Beach Manually</label>
+        <div class="form-row-2 mt-8">
+          <div class="form-field">
+            <label for="custom-beach-name">Beach Name</label>
+            <input type="text" id="custom-beach-name" class="text-input" placeholder="e.g., My Local Beach" />
+          </div>
+          <div class="form-field">
+            <label for="custom-beach-facing">Facing Direction (Shore Normal)</label>
+            <select id="custom-beach-facing" class="select-input">
+              <option value="270">West (270°) — e.g. Arabian Sea / CA</option>
+              <option value="250" selected>WSW (250°) — e.g. Goa / Kerala</option>
+              <option value="225">SW (225°)</option>
+              <option value="180">South (180°)</option>
+              <option value="135">SE (135°) — e.g. Vizag / Puri</option>
+              <option value="95">East (95°) — e.g. Chennai / Pondicherry</option>
+              <option value="45">NE (45°)</option>
+              <option value="0">North (0°)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-field">
+            <label for="custom-beach-lat">Latitude (-90 to 90)</label>
+            <input type="number" step="0.0001" id="custom-beach-lat" class="text-input" placeholder="e.g., 15.5439" />
+          </div>
+          <div class="form-field">
+            <label for="custom-beach-lon">Longitude (-180 to 180)</label>
+            <input type="number" step="0.0001" id="custom-beach-lon" class="text-input" placeholder="e.g., 73.7553" />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn primary" id="save-custom-beach-btn">Save &amp; Select Beach</button>
+          <span class="muted" id="custom-beach-msg"></span>
+        </div>
+      </div>
+
+      <div class="modal-divider"></div>
+
+      <div class="modal-section">
+        <label class="modal-sub-title">Your Saved Custom Beaches</label>
+        <div id="saved-custom-list" class="saved-list mt-8"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
